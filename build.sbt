@@ -2,7 +2,7 @@
 // central.sonatype.com via the DNS TXT record before releasing (see PUBLISHING.md).
 // (It intentionally differs from the Scala package names, which stay com.mf4.*.)
 ThisBuild / organization := "com.pritishranjan"
-ThisBuild / version      := "0.1.0-SNAPSHOT"
+ThisBuild / version      := "0.1.0"
 ThisBuild / scalaVersion := "2.13.14"
 // Databricks runtimes are Scala 2.12; cross-build so a matching jar is available.
 ThisBuild / crossScalaVersions := Seq("2.13.14", "2.12.18")
