@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spark-mf4"
+version = "2.0.0"
+description = "Read ASAM MDF/MF4 measurement files into Apache Spark, backed by asammdf"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+authors = [{ name = "Preet Ranjan", email = "preetish.888@gmail.com" }]
+keywords = ["asam", "mdf", "mf4", "spark", "databricks", "can", "automotive"]
+dependencies = [
+    "asammdf>=8.0",
+    "pandas>=1.5",
+    "numpy",
+]
+
+[project.optional-dependencies]
+# Provided by the cluster (Databricks/Spark); listed for local development only.
+spark = ["pyspark>=3.4", "pyarrow"]
+
+[project.urls]
+Homepage = "https://github.com/PreetRanjan/spark-mf4"
+
+[tool.setuptools]
+packages = ["spark_mf4"]

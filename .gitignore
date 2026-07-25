@@ -10,3 +10,9 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+# Python build artifacts
+python/dist/
+python/build/
+python/*.egg-info/
+**/*.egg-info/
+.pytest_cache/
