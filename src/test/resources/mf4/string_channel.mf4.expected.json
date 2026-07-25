@@ -1,0 +1,43 @@
+{
+  "version": "4.10",
+  "groups": [
+    {
+      "index": 0,
+      "cycle_count": 4,
+      "master": {
+        "values": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004
+        ]
+      },
+      "channels": [
+        {
+          "name": "Num",
+          "unit": "n",
+          "data_type": 0,
+          "values": [
+            0.0,
+            1.0,
+            2.0,
+            3.0
+          ],
+          "texts": null
+        },
+        {
+          "name": "Label",
+          "unit": "",
+          "data_type": 6,
+          "values": null,
+          "texts": [
+            "idle",
+            "run",
+            "run",
+            "stop"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "version": "4.10",
+  "groups": [
+    {
+      "index": 0,
+      "cycle_count": 5,
+      "master": {
+        "values": [
+          0.0,
+          0.02,
+          0.04,
+          0.06,
+          0.08
+        ]
+      },
+      "channels": [
+        {
+          "name": "time",
+          "unit": "s",
+          "data_type": 3,
+          "values": [
+            0.0,
+            0.02,
+            0.04,
+            0.06,
+            0.08
+          ],
+          "texts": null
+        },
+        {
+          "name": "A",
+          "unit": "a",
+          "data_type": 13,
+          "values": [
+            0.0,
+            1.0,
+            2.0,
+            3.0,
+            4.0
+          ],
+          "texts": null
+        },
+        {
+          "name": "B",
+          "unit": "b",
+          "data_type": 3,
+          "values": [
+            0.0,
+            2.0,
+            4.0,
+            6.0,
+            8.0
+          ],
+          "texts": null
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "cycle_count": 3,
+      "master": {
+        "values": [
+          0.0,
+          0.05,
+          0.1
+        ]
+      },
+      "channels": [
+        {
+          "name": "time",
+          "unit": "s",
+          "data_type": 3,
+          "values": [
+            0.0,
+            0.05,
+            0.1
+          ],
+          "texts": null
+        },
+        {
+          "name": "C",
+          "unit": "c",
+          "data_type": 14,
+          "values": [
+            -1.0,
+            0.0,
+            1.0
+          ],
+          "texts": null
+        }
+      ]
+    }
+  ]
+}

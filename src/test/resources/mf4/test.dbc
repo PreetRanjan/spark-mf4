@@ -1,0 +1,10 @@
+VERSION ""
+BS_:
+BU_: ECU
+BO_ 256 EngineData: 8 ECU
+ SG_ EngineSpeed : 0|16@1+ (0.25,0) [0|16383.75] "rpm" ECU
+ SG_ Gear : 16|4@1+ (1,0) [0|15] "" ECU
+ SG_ Temp : 24|8@1- (1,-40) [-40|215] "degC" ECU
+BO_ 291 BEMsg: 8 ECU
+ SG_ Pressure : 7|16@0+ (0.1,0) [0|6553.5] "kPa" ECU
+VAL_ 256 Gear 0 "Neutral" 1 "First" 2 "Second" ;

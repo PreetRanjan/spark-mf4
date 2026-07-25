@@ -1,0 +1,9 @@
+# Normalize line endings: text files are LF in the repo.
+* text=auto eol=lf
+
+# Treat MDF/DBC test fixtures as binary (no line-ending or diff munging).
+*.mf4 binary
+*.mdf binary
+*.dat binary
+*.dbc binary
+*.jar binary

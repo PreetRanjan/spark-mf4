@@ -1,0 +1,35 @@
+{
+  "version": "4.10",
+  "groups": [
+    {
+      "index": 0,
+      "cycle_count": 6,
+      "master": {
+        "values": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5
+        ]
+      },
+      "channels": [
+        {
+          "name": "Gear",
+          "unit": "",
+          "data_type": 0,
+          "values": null,
+          "texts": [
+            "P",
+            "R",
+            "N",
+            "P",
+            "",
+            "R"
+          ]
+        }
+      ]
+    }
+  ]
+}

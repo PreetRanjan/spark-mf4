@@ -1,0 +1,157 @@
+{
+  "dbc": "test.dbc",
+  "frames": [
+    {
+      "id": 256,
+      "data": [
+        128,
+        12,
+        2,
+        25,
+        0,
+        0,
+        0,
+        0
+      ],
+      "signals": [
+        {
+          "message": "EngineData",
+          "name": "EngineSpeed",
+          "value": 800.0,
+          "text": null,
+          "unit": "rpm"
+        },
+        {
+          "message": "EngineData",
+          "name": "Gear",
+          "value": null,
+          "text": "Second",
+          "unit": ""
+        },
+        {
+          "message": "EngineData",
+          "name": "Temp",
+          "value": -15.0,
+          "text": null,
+          "unit": "degC"
+        }
+      ]
+    },
+    {
+      "id": 256,
+      "data": [
+        0,
+        4,
+        0,
+        40,
+        0,
+        0,
+        0,
+        0
+      ],
+      "signals": [
+        {
+          "message": "EngineData",
+          "name": "EngineSpeed",
+          "value": 256.0,
+          "text": null,
+          "unit": "rpm"
+        },
+        {
+          "message": "EngineData",
+          "name": "Gear",
+          "value": null,
+          "text": "Neutral",
+          "unit": ""
+        },
+        {
+          "message": "EngineData",
+          "name": "Temp",
+          "value": 0.0,
+          "text": null,
+          "unit": "degC"
+        }
+      ]
+    },
+    {
+      "id": 256,
+      "data": [
+        255,
+        255,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "signals": [
+        {
+          "message": "EngineData",
+          "name": "EngineSpeed",
+          "value": 16383.75,
+          "text": null,
+          "unit": "rpm"
+        },
+        {
+          "message": "EngineData",
+          "name": "Gear",
+          "value": null,
+          "text": "First",
+          "unit": ""
+        },
+        {
+          "message": "EngineData",
+          "name": "Temp",
+          "value": -40.0,
+          "text": null,
+          "unit": "degC"
+        }
+      ]
+    },
+    {
+      "id": 291,
+      "data": [
+        1,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "signals": [
+        {
+          "message": "BEMsg",
+          "name": "Pressure",
+          "value": 25.8,
+          "text": null,
+          "unit": "kPa"
+        }
+      ]
+    },
+    {
+      "id": 291,
+      "data": [
+        171,
+        205,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "signals": [
+        {
+          "message": "BEMsg",
+          "name": "Pressure",
+          "value": 4398.1,
+          "text": null,
+          "unit": "kPa"
+        }
+      ]
+    }
+  ]
+}
