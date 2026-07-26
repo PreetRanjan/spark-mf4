@@ -106,10 +106,24 @@ Step by step:
 | `extensions` | `("mf4","mdf","dat")` | Case-insensitive file extensions to include (`None` = any) |
 | `path_glob` | `None` | Spark `pathGlobFilter` (overrides `extensions`); use `"*"` to read any file |
 | `recursive` | `True` | Recurse into sub-directories |
+| `dbc` | `None` | Spark path to a `.dbc`; decode raw CAN frames into physical signals |
+
+## CAN/LIN signal decoding (DBC)
+
+Point at raw CAN logs and a DBC database, and the reader decodes each frame into
+physical **signals** (via asammdf `extract_bus_logging`) — the output columns
+become the DBC signal names:
+
+```python
+df = read_mf4(spark, "/mnt/reservoir/preet/", dbc="/mnt/reservoir/dbc/signals.dbc")
+df.select("timestamp", "EngineSpeed", "VehicleSpeed").display()
+```
+
+The DBC is read once on the driver and its bytes are shipped to the executors, so
+decoding runs **per file, in parallel**, exactly like a normal read. Files with no
+CAN bus-logging groups yield no signal rows (they're skipped gracefully).
 
 ## Notes
 
-- CAN/LIN raw payloads come through as-is; DBC signal decoding (via
-  `asammdf.extract_bus_logging`) is a planned follow-up.
 - v1 (the pure-Scala `format("mf4")` data source) remains on `main`; v2 lives
   here under `python/`.

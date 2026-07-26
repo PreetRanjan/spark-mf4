@@ -11,4 +11,4 @@ from .functions import read_mf4
 from .reader import mf4_to_pandas, sanitize_columns
 
 __all__ = ["read_mf4", "mf4_to_pandas", "sanitize_columns"]
-__version__ = "2.0.2"
+__version__ = "2.1.0"

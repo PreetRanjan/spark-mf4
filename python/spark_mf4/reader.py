@@ -39,6 +39,7 @@ def mf4_to_pandas(
     raster: Optional[float] = None,
     time_from_zero: bool = False,
     reduce_memory_usage: bool = False,
+    dbc: Optional[bytes] = None,
 ) -> pd.DataFrame:
     """Read one MDF/MF4 file into a pandas DataFrame using asammdf.
 
@@ -46,12 +47,15 @@ def mf4_to_pandas(
     object (so Spark can hand over ``binaryFile`` content directly, avoiding any
     dependence on a local filesystem path on the executors).
 
+    - ``dbc`` set (raw bytes of a DBC): decode raw CAN bus logging into physical
+      **signals** via asammdf ``extract_bus_logging``; columns become the DBC
+      signal names.
     - ``channel_group`` set: read just that channel group (native time base).
     - otherwise: read the whole file as a wide table (asammdf ``to_dataframe``),
       optionally resampled to ``raster`` seconds or restricted to ``channels``.
 
     The master/time channel becomes a ``timestamp`` column (first column);
-    remaining columns are the channels, with names sanitised for Spark.
+    remaining columns are the channels/signals, with names sanitised for Spark.
     """
     from asammdf import MDF
 
@@ -59,7 +63,9 @@ def mf4_to_pandas(
         source = io.BytesIO(source)
 
     with MDF(source) as mdf:
-        if channel_group is not None:
+        if dbc is not None:
+            pdf = _decode_can(mdf, dbc, channels=channels, raster=raster, time_from_zero=time_from_zero)
+        elif channel_group is not None:
             pdf = mdf.get_group(channel_group, raster=raster, time_from_zero=time_from_zero)
         else:
             pdf = mdf.to_dataframe(
@@ -74,6 +80,29 @@ def mf4_to_pandas(
     pdf = pdf.rename(columns={pdf.columns[0]: _TIME_COL})
     pdf.columns = sanitize_columns(pdf.columns)
     return pdf
+
+
+def _decode_can(mdf, dbc_bytes: bytes, channels, raster, time_from_zero) -> pd.DataFrame:
+    """Decode raw CAN frames into physical signals using a DBC (bytes).
+
+    The DBC is written to a temp file because asammdf's ``extract_bus_logging``
+    takes a database path; the decoded MDF's channels are the DBC signals.
+    """
+    import os
+    import tempfile
+
+    fd, dbc_path = tempfile.mkstemp(suffix=".dbc")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(dbc_bytes)
+        decoded = mdf.extract_bus_logging(database_files={"CAN": [(dbc_path, 0)]})
+    finally:
+        os.unlink(dbc_path)
+
+    try:
+        return decoded.to_dataframe(channels=channels, raster=raster, time_from_zero=time_from_zero)
+    finally:
+        decoded.close()
 
 
 def infer_pandas_schema(source: Mf4Source, **opts) -> pd.DataFrame:

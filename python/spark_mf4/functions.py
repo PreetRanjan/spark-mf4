@@ -78,6 +78,7 @@ def read_mf4(
     extensions: Optional[Sequence[str]] = ("mf4", "mdf", "dat"),
     path_glob: Optional[str] = None,
     recursive: bool = True,
+    dbc: Optional[str] = None,
 ):
     """Read one or many MDF/MF4 files into a Spark DataFrame (via asammdf).
 
@@ -90,16 +91,30 @@ def read_mf4(
     by default). Pass ``extensions=None`` or ``path_glob='*'`` to read regardless
     of extension, or ``path_glob`` for a Spark ``pathGlobFilter``.
 
+    ``dbc`` (a Spark path to a ``.dbc`` database): decode raw CAN logging into
+    physical signals — the output columns become the DBC signal names. The DBC is
+    read once on the driver and shipped to the executors.
+
     Other options mirror :func:`spark_mf4.reader.mf4_to_pandas`;
     ``add_source_column`` appends the originating file path as ``source_file``.
     """
     from pyspark.sql.types import StringType
+
+    # A DBC turns raw CAN frames into signals. Read it once on the driver and
+    # ship its (small) bytes to the executors via the closure.
+    dbc_bytes = None
+    if dbc is not None:
+        dbc_row = spark.read.format("binaryFile").load(_normalize_path(dbc)).head()
+        if dbc_row is None:
+            raise ValueError(f"DBC file not found at: {dbc}")
+        dbc_bytes = bytes(dbc_row["content"])
 
     opts = dict(
         channels=channels,
         channel_group=channel_group,
         raster=raster,
         time_from_zero=time_from_zero,
+        dbc=dbc_bytes,
     )
 
     from pyspark.sql.functions import col
