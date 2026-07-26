@@ -58,6 +58,18 @@ def _spark_schema(sample_pdf, add_source_column: bool):
     return StructType(fields)
 
 
+# Case-insensitive match for .mf4 / .mdf / .dat (Hadoop glob char classes).
+_DEFAULT_GLOB = "*.{[mM][fF]4,[mM][dD][fF],[dD][aA][tT]}"
+
+
+def _normalize_path(path: str) -> str:
+    """Accept the Python/FUSE form of a mount and rewrite it to the Spark form,
+    so both ``/dbfs/mnt/...`` and ``/mnt/...`` work."""
+    if path.startswith("/dbfs/"):
+        return path[len("/dbfs"):]  # -> "/mnt/..." or "/FileStore/..."
+    return path
+
+
 def read_mf4(
     spark,
     path,
@@ -66,7 +78,7 @@ def read_mf4(
     raster: Optional[float] = None,
     time_from_zero: bool = False,
     add_source_column: bool = True,
-    path_glob: str = "*.{mf4,mdf,dat}",
+    path_glob: str = _DEFAULT_GLOB,
     recursive: bool = True,
 ):
     """Read one or many MDF/MF4 files into a Spark DataFrame (via asammdf).
@@ -86,17 +98,21 @@ def read_mf4(
         time_from_zero=time_from_zero,
     )
 
+    spark_path = _normalize_path(path)
     binary = (
         spark.read.format("binaryFile")
         .option("pathGlobFilter", path_glob)
         .option("recursiveFileLookup", str(recursive).lower())
-        .load(path)
+        .load(spark_path)
         .select("path", "content")
     )
 
     first = binary.head()
     if first is None:
-        raise ValueError(f"No MDF/MF4 files found at: {path}")
+        raise ValueError(
+            f"No MDF/MF4 files found at: {spark_path} (glob={path_glob!r}). "
+            f"If your files use a different extension, pass path_glob='*'."
+        )
 
     sample = infer_pandas_schema(bytes(first["content"]), **opts)
     schema = _spark_schema(sample, add_source_column)
