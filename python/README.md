@@ -6,26 +6,13 @@ library and distributes the work across Spark. This reads the real-world files
 (CANedge, Vector, ETAS, vendor variants) that a hand-written parser can silently
 fail on — e.g. returning 0 rows — because `asammdf` handles the full spec.
 
-## How it works
-
-Spark's built-in `binaryFile` source lists and reads each file as
-`(path, content)` on **any** storage it supports (DBFS, Unity Catalog Volumes,
-S3, ADLS, local). The bytes are handed to `asammdf` through an in-memory buffer
-inside `mapInPandas`, so there's no dependence on a local filesystem path on the
-executors, and files are read in parallel (one task per file).
-
-```
-binaryFile (path, content)  ──►  mapInPandas  ──►  asammdf.MDF(BytesIO(content))
-                                                     └► pandas ─► Spark rows
-```
-
 ## Install (Databricks)
 
-`pyspark` and `pyarrow` are already on the cluster. Install the library
-(cluster Libraries → PyPI, or in a notebook):
+`pyspark` and `pyarrow` are already on the cluster. Install the library:
 
 ```python
-%pip install spark-mf4        # once published; or: %pip install /Volumes/.../spark_mf4-2.0.0-py3-none-any.whl
+%pip install spark-mf4
+dbutils.library.restartPython()
 ```
 
 ## Use
@@ -33,35 +20,95 @@ binaryFile (path, content)  ──►  mapInPandas  ──►  asammdf.MDF(Bytes
 ```python
 from spark_mf4 import read_mf4
 
-# A single file, a directory, or a glob — all read in parallel.
-df = read_mf4(spark, "/Volumes/main/default/logs/")
+df = read_mf4(spark, "/mnt/reservoir/preet/0000002.MF4")   # a file, dir, or glob
 df.display()
-
-# Options
-read_mf4(spark, "s3://bucket/log.mf4", raster=0.1)        # resample to 0.1 s
-read_mf4(spark, ".../log.mf4", channel_group=0)            # one channel group only
-read_mf4(spark, ".../log.mf4", channels=["EngineSpeed"])   # subset of channels
 ```
 
-Output columns: `timestamp`, one column per channel (names sanitised for Spark),
-and `source_file` (the originating path; disable with `add_source_column=False`).
+### Paths — use a **Spark** path, not a local one
 
-### Options
+`read_mf4` reads through Spark, so give it a **Spark filesystem path**:
+
+| Storage | Path to use |
+|---------|-------------|
+| ADLS/S3 **mounted** | `/mnt/<mount>/…​` (or `dbfs:/mnt/<mount>/…​`) |
+| Unity Catalog Volume | `/Volumes/<cat>/<schema>/<vol>/…​` |
+| DBFS | `dbfs:/…​` or `/…​` |
+| Cloud direct | `abfss://…​`, `s3://…​`, `gs://…​` |
+
+The Python/FUSE form `/dbfs/mnt/…​` is **auto-rewritten** to `/mnt/…​`, so both
+work. Extensions are matched **case-insensitively** (`.MF4`, `.mf4`, `.Mdf`, …).
+
+## How it works — and how it uses Spark parallelism
+
+```
+ driver: list files                 executors (in parallel, one task per file)
+ ┌───────────────────────┐          ┌───────────────────────────────────────────┐
+ │ spark.read            │  files   │ mapInPandas(partition):                    │
+ │   .format("binaryFile")│ ───────► │   for (path, content) in partition:        │
+ │   .load(path)         │  as N    │     MDF(BytesIO(content))  ← asammdf        │
+ │  → (path, content)    │  tasks   │       .to_dataframe() → pandas → Arrow rows │
+ └───────────────────────┘          └───────────────────────────────────────────┘
+                                       shuffle-free; results union into one DataFrame
+```
+
+Step by step:
+
+1. **List + read files (`binaryFile`).** Spark's built-in `binaryFile` source
+   enumerates every matching file under `path` on whatever storage Spark supports
+   (mounts, Volumes, DBFS, S3/ADLS). It yields a row per file: `(path, content)`
+   where `content` is the file's raw bytes. This is a normal Spark scan, so file
+   listing and reading happen on the cluster, not the driver.
+
+2. **One task per file (the unit of parallelism).** `binaryFile` does **not
+   split a file** — each file becomes one input partition, and Spark schedules
+   those partitions across all executor cores. So **N files are decoded
+   concurrently**, up to the number of cores in the cluster. 200 files on a
+   40-core cluster → ~40 decoded at a time, fully utilised.
+
+3. **Decode on the executor (`mapInPandas` + asammdf).** For each file in its
+   partition, the executor hands the in-memory bytes to
+   `asammdf.MDF(BytesIO(content))` and calls `to_dataframe()`, producing a pandas
+   frame that PySpark converts to Arrow batches — the rows of the output
+   DataFrame. This runs **inside the Python worker on the executor**, in parallel
+   with every other task. There is **no shuffle** — it's a map-only stage — so it
+   scales linearly with cores until I/O-bound.
+
+4. **Union.** The per-file DataFrames are the partitions of the returned Spark
+   DataFrame; downstream operations (filter/agg/write) parallelise normally.
+
+### What this means (and the limits — read this)
+
+- ✅ **Scales with the number of files.** Many small/medium files → excellent
+  parallelism, no driver bottleneck, no shuffle.
+- ⚠️ **No *intra-file* parallelism.** A single file is decoded by exactly one
+  task on one core (asammdf is not distributed). One huge file → single-core
+  decode; the fix is to log/split into more files, or accept single-file speed.
+- ⚠️ **Per-file memory.** `binaryFile` loads a file's **entire bytes** into the
+  executor, and asammdf materialises the frame in memory, so an executor needs
+  roughly `file_size + decoded_frame_size` of RAM per concurrent task. Size
+  executors accordingly; use `raster=` to down-sample very high-rate data.
+- ⚠️ **`binaryFile` size cap.** Files larger than
+  `spark.sql.sources.binaryFile.maxLength` (default ~2 GiB) error; raise that
+  conf if you have bigger files:
+  `spark.conf.set("spark.sql.sources.binaryFile.maxLength", 8*1024*1024*1024)`.
+- ℹ️ **Schema** is inferred from the first file; read files of the **same type**
+  together (heterogeneous files share the first file's columns).
+
+## Options
 
 | Option | Default | Meaning |
 |--------|---------|---------|
-| `channels` | `None` | Restrict to these channel names (whole file otherwise) |
+| `channels` | `None` | Restrict to these channel names |
 | `channel_group` | `None` | Read only this channel group (native time base) instead of the merged wide table |
-| `raster` | `None` | Resample to this many seconds |
+| `raster` | `None` | Resample to this many seconds (also reduces memory) |
 | `time_from_zero` | `False` | Shift timestamps to start at 0 |
 | `add_source_column` | `True` | Append the source file path as `source_file` |
-| `path_glob` | `*.{mf4,mdf,dat}` | Which files to pick up under a directory |
+| `extensions` | `("mf4","mdf","dat")` | Case-insensitive file extensions to include (`None` = any) |
+| `path_glob` | `None` | Spark `pathGlobFilter` (overrides `extensions`); use `"*"` to read any file |
 | `recursive` | `True` | Recurse into sub-directories |
 
 ## Notes
 
-- Heterogeneous files in one `read_mf4` call share the schema inferred from the
-  first file; read files of the same type together.
 - CAN/LIN raw payloads come through as-is; DBC signal decoding (via
   `asammdf.extract_bus_logging`) is a planned follow-up.
 - v1 (the pure-Scala `format("mf4")` data source) remains on `main`; v2 lives

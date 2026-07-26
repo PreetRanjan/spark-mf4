@@ -14,7 +14,8 @@ Usage::
 """
 from __future__ import annotations
 
-from typing import Optional
+import re
+from typing import Optional, Sequence
 
 from .reader import infer_pandas_schema, mf4_to_pandas
 
@@ -58,10 +59,6 @@ def _spark_schema(sample_pdf, add_source_column: bool):
     return StructType(fields)
 
 
-# Case-insensitive match for .mf4 / .mdf / .dat (Hadoop glob char classes).
-_DEFAULT_GLOB = "*.{[mM][fF]4,[mM][dD][fF],[dD][aA][tT]}"
-
-
 def _normalize_path(path: str) -> str:
     """Accept the Python/FUSE form of a mount and rewrite it to the Spark form,
     so both ``/dbfs/mnt/...`` and ``/mnt/...`` work."""
@@ -78,16 +75,23 @@ def read_mf4(
     raster: Optional[float] = None,
     time_from_zero: bool = False,
     add_source_column: bool = True,
-    path_glob: str = _DEFAULT_GLOB,
+    extensions: Optional[Sequence[str]] = ("mf4", "mdf", "dat"),
+    path_glob: Optional[str] = None,
     recursive: bool = True,
 ):
     """Read one or many MDF/MF4 files into a Spark DataFrame (via asammdf).
 
-    ``path`` may be a single file, a directory, or a glob. All matching files are
-    read in parallel (one task per file).
+    ``path`` may be a single file, a directory, or a glob (a Spark path such as
+    ``/mnt/...``, ``dbfs:/...``, ``abfss://...``; the Python/FUSE ``/dbfs/...``
+    form is accepted and rewritten). Matching files are read in parallel — one
+    Spark task per file.
 
-    Options mirror :func:`spark_mf4.reader.mf4_to_pandas`. ``add_source_column``
-    appends the originating file path as ``source_file``.
+    Files are matched case-insensitively by ``extensions`` (``mf4``/``mdf``/``dat``
+    by default). Pass ``extensions=None`` or ``path_glob='*'`` to read regardless
+    of extension, or ``path_glob`` for a Spark ``pathGlobFilter``.
+
+    Other options mirror :func:`spark_mf4.reader.mf4_to_pandas`;
+    ``add_source_column`` appends the originating file path as ``source_file``.
     """
     from pyspark.sql.types import StringType
 
@@ -98,20 +102,25 @@ def read_mf4(
         time_from_zero=time_from_zero,
     )
 
+    from pyspark.sql.functions import col
+
     spark_path = _normalize_path(path)
-    binary = (
-        spark.read.format("binaryFile")
-        .option("pathGlobFilter", path_glob)
-        .option("recursiveFileLookup", str(recursive).lower())
-        .load(spark_path)
-        .select("path", "content")
-    )
+    reader = spark.read.format("binaryFile").option("recursiveFileLookup", str(recursive).lower())
+    if path_glob:
+        reader = reader.option("pathGlobFilter", path_glob)
+    binary = reader.load(spark_path).select("path", "content")
+
+    # Case-insensitive extension filter (unless the caller pinned a path_glob).
+    if not path_glob and extensions:
+        pattern = r"(?i)\.(" + "|".join(re.escape(e) for e in extensions) + r")$"
+        binary = binary.filter(col("path").rlike(pattern))
 
     first = binary.head()
     if first is None:
         raise ValueError(
-            f"No MDF/MF4 files found at: {spark_path} (glob={path_glob!r}). "
-            f"If your files use a different extension, pass path_glob='*'."
+            f"No MDF/MF4 files found at: {spark_path} "
+            f"(extensions={tuple(extensions) if extensions else None}). "
+            f"If your files use a different extension, pass extensions=None or path_glob='*'."
         )
 
     sample = infer_pandas_schema(bytes(first["content"]), **opts)
